@@ -1,0 +1,11 @@
+{
+  "name": "dolar-greninja",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Conversor de dólares a pesos colombianos con tasa diaria",
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  }
+}

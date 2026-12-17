@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Dólar a pesos</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <img class="mascot" src="greninja.gif" alt="Greninja colgado, la mascota de la app" width="178">
+
+  <section class="panel">
+    <label for="usd">Dólares (USD)</label>
+    <div class="field">
+      <span class="sym">US$</span>
+      <input id="usd" type="text" inputmode="decimal" autocomplete="off" value="1" aria-describedby="rate">
+    </div>
+
+    <div class="divider"></div>
+
+    <p class="label">Pesos colombianos (COP)</p>
+    <p id="result" class="result" aria-live="polite">—</p>
+  </section>
+
+  <p id="rate" class="rate" aria-live="polite">Consultando la tasa de hoy…</p>
+  <button id="retry" class="retry" hidden>Reintentar</button>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

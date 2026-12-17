@@ -1,0 +1,9 @@
+{
+  "appId": "com.andres.dolargreninja",
+  "appName": "Dólar Greninja",
+  "webDir": "www",
+  "backgroundColor": "#0B1020",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
