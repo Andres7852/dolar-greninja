@@ -101,3 +101,4 @@ input{
 .retry:active{transform:scale(.97)}
 .retry:focus-visible{outline:2px solid var(--cian);outline-offset:4px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.fuente{max-width:440px;margin:0 auto;padding:0 20px 28px;font-size:.78rem;color:var(--suave);text-align:center;line-height:1.4}

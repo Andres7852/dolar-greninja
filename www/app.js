@@ -8,6 +8,7 @@
   var fmtCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
   var fmtRate = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var fmtDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+  var fmtHora = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 
   function withTimeout(url, ms) {
     var ctrl = new AbortController();
@@ -21,12 +22,12 @@
     return withTimeout('https://open.er-api.com/v6/latest/USD', 8000).then(function (d) {
       var v = d && d.rates && d.rates.COP;
       if (!v) throw new Error('sin COP');
-      return { value: v, date: d.time_last_update_unix ? new Date(d.time_last_update_unix * 1000) : new Date() };
+      return { value: v, date: d.time_last_update_unix ? new Date(d.time_last_update_unix * 1000) : new Date(), hora: !!d.time_last_update_unix };
     }).catch(function () {
       return withTimeout('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json', 8000).then(function (d) {
         var v = d && d.usd && d.usd.cop;
         if (!v) throw new Error('sin COP');
-        return { value: v, date: d.date ? new Date(d.date + 'T12:00:00') : new Date() };
+        return { value: v, date: d.date ? new Date(d.date + 'T12:00:00') : new Date(), hora: false };
       });
     });
   }
@@ -58,7 +59,7 @@
     retryBtn.hidden = true;
     fetchRate().then(function (r) {
       rate = r;
-      rateEl.innerHTML = '1 dólar = <strong>' + fmtRate.format(r.value) + ' pesos</strong><br>Tasa del ' + fmtDate.format(r.date);
+      rateEl.innerHTML = '1 dólar = <strong>' + fmtRate.format(r.value) + ' pesos</strong><br>' + (r.hora ? 'Tasa actualizada: ' + fmtHora.format(r.date) : 'Tasa del ' + fmtDate.format(r.date));
       render();
     }).catch(function () {
       rate = null;
