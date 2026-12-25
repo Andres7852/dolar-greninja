@@ -12,16 +12,22 @@
   <img class="mascot" src="greninja.gif" alt="Greninja colgado, la mascota de la app" width="178">
 
   <section class="panel">
-    <label for="usd">Dólares (USD)</label>
+    <label id="lbl-in" for="usd">Dólares (USD)</label>
     <div class="field">
-      <span class="sym">US$</span>
+      <span id="sym-in" class="sym">US$</span>
       <input id="usd" type="text" inputmode="decimal" autocomplete="off" value="1" aria-describedby="rate">
     </div>
+    <div id="chips" class="chips"></div>
 
-    <div class="divider"></div>
+    <div class="divider-row">
+      <div class="divider"></div>
+      <button id="swap" class="swap" type="button" aria-label="Invertir monedas">⇅</button>
+      <div class="divider"></div>
+    </div>
 
-    <p class="label">Pesos colombianos (COP)</p>
-    <p id="result" class="result" aria-live="polite">—</p>
+    <p id="lbl-out" class="label">Pesos colombianos (COP)</p>
+    <button id="result" class="result" type="button" aria-live="polite" title="Toca para copiar">—</button>
+    <p id="copied" class="copied" hidden>Copiado al portapapeles</p>
   </section>
 
   <p id="rate" class="rate" aria-live="polite">Consultando la tasa de hoy…</p>

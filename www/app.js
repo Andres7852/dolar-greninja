@@ -1,14 +1,37 @@
 (function () {
+  var CACHE_K = 'dolar-v1', COOLDOWN_MS = 5 * 60 * 1000;
   var usdInput = document.getElementById('usd');
   var resultEl = document.getElementById('result');
   var rateEl = document.getElementById('rate');
   var retryBtn = document.getElementById('retry');
-  var rate = null; // pesos por dólar, siempre traída del servicio en esta sesión
+  var swapBtn = document.getElementById('swap');
+  var lblIn = document.getElementById('lbl-in');
+  var symIn = document.getElementById('sym-in');
+  var lblOut = document.getElementById('lbl-out');
+  var chipsEl = document.getElementById('chips');
+  var copiedEl = document.getElementById('copied');
+
+  var rate = loadCache();
+  var dir = 'usd2cop';
+  var lastFetch = 0;
+  var copyTimer = null;
 
   var fmtCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+  var fmtUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var fmtRate = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var fmtDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
   var fmtHora = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+
+  function loadCache() {
+    try {
+      var d = JSON.parse(localStorage.getItem(CACHE_K));
+      if (d && d.value > 0 && d.date) return { value: d.value, date: new Date(d.date), hora: !!d.hora };
+    } catch (e) {}
+    return null;
+  }
+  function saveCache(r) {
+    try { localStorage.setItem(CACHE_K, JSON.stringify({ value: r.value, date: r.date.toISOString(), hora: r.hora })); } catch (e) {}
+  }
 
   function withTimeout(url, ms) {
     var ctrl = new AbortController();
@@ -35,7 +58,6 @@
   function parseAmount(text) {
     var s = String(text).trim().replace(/\s/g, '');
     if (!s) return NaN;
-    // Acepta "1.234,56", "1,234.56", "12,5" y "12.5"
     var lastComma = s.lastIndexOf(','), lastDot = s.lastIndexOf('.');
     if (lastComma > -1 && lastDot > -1) {
       var dec = lastComma > lastDot ? ',' : '.';
@@ -47,34 +69,97 @@
     return parseFloat(s);
   }
 
-  function render() {
-    if (rate === null) { resultEl.textContent = '—'; return; }
-    var usd = parseAmount(usdInput.value);
-    resultEl.textContent = isNaN(usd) ? '—' : fmtCOP.format(usd * rate.value);
+  function renderChips() {
+    var list = dir === 'usd2cop'
+      ? [['1', 'US$1'], ['10', 'US$10'], ['50', 'US$50'], ['100', 'US$100']]
+      : [['50000', '$50k'], ['100000', '$100k'], ['200000', '$200k'], ['500000', '$500k']];
+    chipsEl.innerHTML = list.map(function (c) {
+      return '<button type="button" class="chip" data-val="' + c[0] + '">' + c[1] + '</button>';
+    }).join('');
   }
 
-  function load() {
-    rateEl.className = 'rate';
-    rateEl.textContent = 'Consultando la tasa de hoy…';
+  function render() {
+    if (rate === null) { resultEl.textContent = '—'; return; }
+    var amt = parseAmount(usdInput.value);
+    if (isNaN(amt)) { resultEl.textContent = '—'; return; }
+    resultEl.textContent = dir === 'usd2cop' ? fmtCOP.format(amt * rate.value) : fmtUSD.format(amt / rate.value);
+  }
+
+  function showRate(r, offline) {
+    var fechaTxt = r.hora ? fmtHora.format(r.date) : fmtDate.format(r.date);
+    rateEl.className = offline ? 'rate error' : 'rate';
+    rateEl.innerHTML = '1 dólar = <strong>' + fmtRate.format(r.value) + ' pesos</strong><br>'
+      + (offline ? 'Sin conexión · usando última tasa (' + fechaTxt + ')' : (r.hora ? 'Tasa actualizada: ' + fechaTxt : 'Tasa del ' + fechaTxt));
+  }
+
+  function load(force) {
+    if (!force && rate && (Date.now() - lastFetch) < COOLDOWN_MS) return;
+    if (!rate) {
+      rateEl.className = 'rate';
+      rateEl.textContent = 'Consultando la tasa de hoy…';
+    }
     retryBtn.hidden = true;
     fetchRate().then(function (r) {
       rate = r;
-      rateEl.innerHTML = '1 dólar = <strong>' + fmtRate.format(r.value) + ' pesos</strong><br>' + (r.hora ? 'Tasa actualizada: ' + fmtHora.format(r.date) : 'Tasa del ' + fmtDate.format(r.date));
+      lastFetch = Date.now();
+      saveCache(r);
+      showRate(r, false);
       render();
     }).catch(function () {
-      rate = null;
-      render();
-      rateEl.className = 'rate error';
-      rateEl.textContent = 'No se pudo traer la tasa de hoy. Conéctate a internet y vuelve a intentar.';
+      if (rate) {
+        showRate(rate, true);
+        render();
+      } else {
+        render();
+        rateEl.className = 'rate error';
+        rateEl.textContent = 'No se pudo traer la tasa de hoy. Conéctate a internet y vuelve a intentar.';
+      }
       retryBtn.hidden = false;
     });
   }
 
+  swapBtn.addEventListener('click', function () {
+    dir = dir === 'usd2cop' ? 'cop2usd' : 'usd2cop';
+    if (dir === 'usd2cop') {
+      lblIn.textContent = 'Dólares (USD)';
+      symIn.textContent = 'US$';
+      lblOut.textContent = 'Pesos colombianos (COP)';
+      usdInput.value = '1';
+    } else {
+      lblIn.textContent = 'Pesos colombianos (COP)';
+      symIn.textContent = '$';
+      lblOut.textContent = 'Dólares (USD)';
+      usdInput.value = '100000';
+    }
+    renderChips();
+    render();
+  });
+
+  chipsEl.addEventListener('click', function (e) {
+    var v = e.target.dataset && e.target.dataset.val;
+    if (!v) return;
+    usdInput.value = v;
+    render();
+  });
+
+  resultEl.addEventListener('click', function () {
+    var txt = resultEl.textContent;
+    if (!txt || txt === '—') return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        copiedEl.hidden = false;
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () { copiedEl.hidden = true; }, 1800);
+      }).catch(function () {});
+    }
+  });
+
   usdInput.addEventListener('input', render);
   usdInput.addEventListener('focus', function () { usdInput.select(); });
-  retryBtn.addEventListener('click', load);
-  // Cada vez que abres la app o vuelves a ella, se pide la tasa otra vez.
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  retryBtn.addEventListener('click', function () { load(true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(false); });
 
-  load();
+  renderChips();
+  if (rate) { showRate(rate, false); render(); }
+  load(true);
 })();
