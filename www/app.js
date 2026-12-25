@@ -10,6 +10,7 @@
   var lblOut = document.getElementById('lbl-out');
   var chipsEl = document.getElementById('chips');
   var copiedEl = document.getElementById('copied');
+  var invEl = document.getElementById('inv');
 
   var rate = loadCache();
   var dir = 'usd2cop';
@@ -25,12 +26,12 @@
   function loadCache() {
     try {
       var d = JSON.parse(localStorage.getItem(CACHE_K));
-      if (d && d.value > 0 && d.date) return { value: d.value, date: new Date(d.date), hora: !!d.hora };
+      if (d && d.value > 0 && d.date) return { value: d.value, prev: d.prev || null, date: new Date(d.date), hora: !!d.hora };
     } catch (e) {}
     return null;
   }
   function saveCache(r) {
-    try { localStorage.setItem(CACHE_K, JSON.stringify({ value: r.value, date: r.date.toISOString(), hora: r.hora })); } catch (e) {}
+    try { localStorage.setItem(CACHE_K, JSON.stringify({ value: r.value, prev: r.prev || null, date: r.date.toISOString(), hora: r.hora })); } catch (e) {}
   }
 
   function withTimeout(url, ms) {
@@ -79,16 +80,24 @@
   }
 
   function render() {
-    if (rate === null) { resultEl.textContent = '—'; return; }
+    if (rate === null) { resultEl.textContent = '—'; invEl.textContent = ''; return; }
     var amt = parseAmount(usdInput.value);
-    if (isNaN(amt)) { resultEl.textContent = '—'; return; }
+    if (isNaN(amt)) { resultEl.textContent = '—'; invEl.textContent = ''; return; }
     resultEl.textContent = dir === 'usd2cop' ? fmtCOP.format(amt * rate.value) : fmtUSD.format(amt / rate.value);
+    invEl.textContent = dir === 'usd2cop'
+      ? 'Toca el resultado para copiar · $1.000 COP ≈ ' + fmtUSD.format(1000 / rate.value)
+      : 'Toca el resultado para copiar · 1 USD = ' + fmtCOP.format(rate.value);
   }
 
   function showRate(r, offline) {
     var fechaTxt = r.hora ? fmtHora.format(r.date) : fmtDate.format(r.date);
+    var deltaHtml = '';
+    if (r.prev && Math.abs(r.value - r.prev) >= 0.5) {
+      var diff = r.value - r.prev;
+      deltaHtml = '<span class="delta ' + (diff > 0 ? 'up' : 'dn') + '">' + (diff > 0 ? '▲ +' : '▼ ') + fmtRate.format(diff) + '</span>';
+    }
     rateEl.className = offline ? 'rate error' : 'rate';
-    rateEl.innerHTML = '1 dólar = <strong>' + fmtRate.format(r.value) + ' pesos</strong><br>'
+    rateEl.innerHTML = '1 dólar = <strong>' + fmtRate.format(r.value) + ' pesos</strong>' + deltaHtml + '<br>'
       + (offline ? 'Sin conexión · usando última tasa (' + fechaTxt + ')' : (r.hora ? 'Tasa actualizada: ' + fechaTxt : 'Tasa del ' + fechaTxt));
   }
 
@@ -100,6 +109,8 @@
     }
     retryBtn.hidden = true;
     fetchRate().then(function (r) {
+      if (rate && rate.value && Math.abs(rate.value - r.value) >= 0.5) r.prev = rate.value;
+      else if (rate && rate.prev) r.prev = rate.prev;
       rate = r;
       lastFetch = Date.now();
       saveCache(r);
@@ -119,6 +130,7 @@
   }
 
   swapBtn.addEventListener('click', function () {
+    swapBtn.classList.toggle('rot');
     dir = dir === 'usd2cop' ? 'cop2usd' : 'usd2cop';
     if (dir === 'usd2cop') {
       lblIn.textContent = 'Dólares (USD)';
