@@ -38,7 +38,8 @@
     var ctrl = new AbortController();
     var t = setTimeout(function () { ctrl.abort(); }, ms);
     return fetch(url, { signal: ctrl.signal, cache: 'no-store' })
-      .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .finally(function () { clearTimeout(t); });
   }
 
   // Fuente 1: actualiza una vez al día. Fuente 2: respaldo.
