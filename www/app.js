@@ -136,11 +136,20 @@
     var amt = parseAmount(usdInput.value);
     if (isNaN(amt)) { resultEl.textContent = '—'; invEl.textContent = ''; return; }
     var factor = 1 + (taxPct / 100);
-    resultEl.textContent = dir === 'usd2cop' ? fmtCOP.format(amt * rate.value * factor) : fmtUSD.format((amt / rate.value) * factor);
-    var extraTxt = taxPct > 0 ? (' · incl. +' + taxPct + '%') : '';
-    invEl.textContent = dir === 'usd2cop'
-      ? 'Toca para copiar' + extraTxt + ' · $1.000 ≈ ' + fmtUSD.format(1000 / rate.value)
-      : 'Toca para copiar' + extraTxt + ' · 1 USD = ' + fmtCOP.format(rate.value);
+    if (dir === 'usd2cop') {
+      var baseCop = amt * rate.value;
+      var totalCop = baseCop * factor;
+      resultEl.textContent = fmtCOP.format(totalCop);
+      invEl.textContent = taxPct > 0
+        ? ('Base ' + fmtCOP.format(baseCop) + ' + ' + taxPct + '% (' + fmtCOP.format(totalCop - baseCop) + ') · Toca para copiar')
+        : ('Toca para copiar · $1.000 ≈ ' + fmtUSD.format(1000 / rate.value));
+    } else {
+      var usdNeto = (amt / factor) / rate.value;
+      resultEl.textContent = fmtUSD.format(usdNeto);
+      invEl.textContent = taxPct > 0
+        ? ('Equivale a ' + fmtUSD.format(usdNeto) + ' antes del ' + taxPct + '% · Toca para copiar')
+        : ('Toca para copiar · 1 USD = ' + fmtCOP.format(rate.value));
+    }
     renderSpark();
   }
 
