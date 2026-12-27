@@ -1,5 +1,5 @@
 (function () {
-  var CACHE_K = 'dolar-v1', COOLDOWN_MS = 5 * 60 * 1000;
+  var CACHE_K = 'dolar-v1', HIST_K = 'dolar-hist-v1', PREF_K = 'dolar-pref-v1', COOLDOWN_MS = 5 * 60 * 1000;
   var usdInput = document.getElementById('usd');
   var resultEl = document.getElementById('result');
   var rateEl = document.getElementById('rate');
@@ -11,9 +11,17 @@
   var chipsEl = document.getElementById('chips');
   var copiedEl = document.getElementById('copied');
   var invEl = document.getElementById('inv');
+  var histPanel = document.getElementById('hist-panel');
+  var sparkEl = document.getElementById('spark');
+  var histRangeEl = document.getElementById('hist-range');
+  var targetInput = document.getElementById('target');
+  var targetBadge = document.getElementById('target-badge');
 
   var rate = loadCache();
+  var hist = loadHist();
+  var pref = loadPref();
   var dir = 'usd2cop';
+  var taxPct = pref.tax || 0;
   var lastFetch = 0;
   var copyTimer = null;
 
@@ -32,6 +40,48 @@
   }
   function saveCache(r) {
     try { localStorage.setItem(CACHE_K, JSON.stringify({ value: r.value, prev: r.prev || null, date: r.date.toISOString(), hora: r.hora })); } catch (e) {}
+  }
+  function loadHist() {
+    try { var h = JSON.parse(localStorage.getItem(HIST_K)); return Array.isArray(h) ? h : []; } catch (e) { return []; }
+  }
+  function pushHist(val) {
+    var today = new Date().toISOString().slice(0, 10);
+    var last = hist[hist.length - 1];
+    if (last && last.d === today) last.v = val;
+    else hist.push({ d: today, v: val });
+    if (hist.length > 30) hist = hist.slice(-30);
+    try { localStorage.setItem(HIST_K, JSON.stringify(hist)); } catch (e) {}
+  }
+  function loadPref() {
+    try { return JSON.parse(localStorage.getItem(PREF_K)) || {}; } catch (e) { return {}; }
+  }
+  function savePref() {
+    try { localStorage.setItem(PREF_K, JSON.stringify(pref)); } catch (e) {}
+  }
+  function renderSpark() {
+    if (!rate) { histPanel.hidden = true; return; }
+    histPanel.hidden = false;
+    var pts = hist.length >= 2 ? hist.map(function (x) { return x.v; }) : [rate.value, rate.value];
+    var minV = Math.min.apply(null, pts), maxV = Math.max.apply(null, pts);
+    var span = Math.max(1, maxV - minV);
+    var step = pts.length > 1 ? 260 / (pts.length - 1) : 260;
+    var coords = pts.map(function (v, idx) {
+      var x = 10 + idx * step;
+      var y = 60 - ((v - minV) / span) * 44;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    var lastPt = coords.split(' ').pop().split(',');
+    sparkEl.innerHTML = '<polyline fill="none" stroke="var(--cian)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="' + coords + '"/>'
+      + '<circle cx="' + lastPt[0] + '" cy="' + lastPt[1] + '" r="4" fill="var(--cian)"/>';
+    histRangeEl.textContent = hist.length >= 2 ? ('Mín ' + Math.round(minV) + ' · Máx ' + Math.round(maxV)) : '1 registro';
+    var tgt = parseAmount(pref.target || '');
+    if (!isNaN(tgt) && tgt > 0) {
+      targetBadge.hidden = false;
+      if (rate.value <= tgt) { targetBadge.className = 'badge good'; targetBadge.textContent = '¡Buen precio!'; }
+      else { targetBadge.className = 'badge wait'; targetBadge.textContent = '+' + Math.round(rate.value - tgt) + ' sobre meta'; }
+    } else {
+      targetBadge.hidden = true;
+    }
   }
 
   function withTimeout(url, ms) {
@@ -81,13 +131,17 @@
   }
 
   function render() {
+    document.querySelectorAll('[data-tax]').forEach(function (b) { b.classList.toggle('on', +b.dataset.tax === taxPct); });
     if (rate === null) { resultEl.textContent = '—'; invEl.textContent = ''; return; }
     var amt = parseAmount(usdInput.value);
     if (isNaN(amt)) { resultEl.textContent = '—'; invEl.textContent = ''; return; }
-    resultEl.textContent = dir === 'usd2cop' ? fmtCOP.format(amt * rate.value) : fmtUSD.format(amt / rate.value);
+    var factor = 1 + (taxPct / 100);
+    resultEl.textContent = dir === 'usd2cop' ? fmtCOP.format(amt * rate.value * factor) : fmtUSD.format((amt / rate.value) * factor);
+    var extraTxt = taxPct > 0 ? (' · incl. +' + taxPct + '%') : '';
     invEl.textContent = dir === 'usd2cop'
-      ? 'Toca el resultado para copiar · $1.000 COP ≈ ' + fmtUSD.format(1000 / rate.value)
-      : 'Toca el resultado para copiar · 1 USD = ' + fmtCOP.format(rate.value);
+      ? 'Toca para copiar' + extraTxt + ' · $1.000 ≈ ' + fmtUSD.format(1000 / rate.value)
+      : 'Toca para copiar' + extraTxt + ' · 1 USD = ' + fmtCOP.format(rate.value);
+    renderSpark();
   }
 
   function showRate(r, offline) {
@@ -115,6 +169,7 @@
       rate = r;
       lastFetch = Date.now();
       saveCache(r);
+      pushHist(r.value);
       showRate(r, false);
       render();
     }).catch(function () {
@@ -169,6 +224,11 @@
 
   usdInput.addEventListener('input', render);
   usdInput.addEventListener('focus', function () { usdInput.select(); });
+  document.querySelectorAll('[data-tax]').forEach(function (b) {
+    b.addEventListener('click', function () { taxPct = +b.dataset.tax; pref.tax = taxPct; savePref(); render(); });
+  });
+  targetInput.value = pref.target || '';
+  targetInput.addEventListener('input', function () { pref.target = targetInput.value; savePref(); renderSpark(); });
   retryBtn.addEventListener('click', function () { load(true); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(false); });
 
