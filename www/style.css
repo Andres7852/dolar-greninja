@@ -84,7 +84,7 @@ input{
 .divider-row{display:flex;align-items:center;gap:12px;margin:18px 0 14px}
 .divider{flex:1;height:1px;background:var(--linea)}
 .swap{
-  width:42px;height:42px;border-radius:50%;
+  width:44px;height:44px;border-radius:50%;
   background:var(--noche);border:1px solid var(--linea);
   color:var(--cian);font-size:1.2rem;font-weight:700;
   display:flex;align-items:center;justify-content:center;
@@ -139,5 +139,7 @@ input{
 }
 .retry:active{transform:scale(.96)}
 .retry:focus-visible{outline:2px solid var(--cian);outline-offset:4px}
+:focus-visible{outline:2px solid var(--cian);outline-offset:2px}
+.chip{min-height:40px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .fuente{max-width:440px;margin:0 auto;padding:0 20px 28px;font-size:.78rem;color:var(--suave);text-align:center;line-height:1.4}
